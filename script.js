@@ -1,6 +1,30 @@
 document.addEventListener('DOMContentLoaded', () => {
 
   // ==========================================
+  // Analytics (GA4). Live domain only, so previews and local runs don't count.
+  // Events carry a name only: never send guest details.
+  // ==========================================
+  const GA_ID = 'G-7S6KHMRDKY';
+  if (location.hostname === 'www.hotelhavenandaman.com') {
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = function () { window.dataLayer.push(arguments); };
+    window.gtag('js', new Date());
+    window.gtag('config', GA_ID);
+    const tag = document.createElement('script');
+    tag.async = true;
+    tag.src = `https://www.googletagmanager.com/gtag/js?id=${GA_ID}`;
+    document.head.appendChild(tag);
+  }
+  const track = (name) => window.gtag?.('event', name);
+
+  document.addEventListener('click', (e) => {
+    const href = e.target.closest('a')?.getAttribute('href') || '';
+    if (href.startsWith('tel:')) track('click_call');
+    else if (href.startsWith('https://wa.me/')) track('click_whatsapp');
+    else if (href.includes('maps.app.goo.gl')) track('click_directions');
+  });
+
+  // ==========================================
   // 0. WhatsApp enquiries
   // ==========================================
   const WHATSAPP_URL = 'https://wa.me/919434270555';
@@ -20,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const details = [...fields, ['Check-in', niceDate(checkin)], ['Check-out', niceDate(checkout)]]
       .filter(([, value]) => value)
       .map(([label, value]) => `${label}: ${value}`);
+    track('submit_enquiry');
     window.location.href = whatsappLink(["Hi Hotel Haven, I'd like to check availability.", ...details]);
   }
 
@@ -90,6 +115,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (heroContactBtn) {
     heroContactBtn.addEventListener('click', (e) => {
       e.preventDefault();
+      track('click_call');
       window.open('tel:+918900911010', '_self');
       document.querySelector('#contact')?.scrollIntoView({ behavior: 'smooth' });
     });
@@ -245,6 +271,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // If the email cannot be sent, hand the visitor the PDF instead of an error.
   function openGuide() {
     alert("We couldn't email the guide just now, so we're opening it here instead.");
+    track('download_guide');
     window.location.href = '/island-guide-2026.pdf';
   }
 
@@ -266,6 +293,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const data = await res.json();
 
         if (data.sent) {
+          track('download_guide');
           alert(`Thank you, ${name}! Your guide has been sent to ${email}. Check your inbox (and spam folder).`);
           freebieForm.reset();
         } else {
