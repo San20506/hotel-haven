@@ -1,6 +1,59 @@
 document.addEventListener('DOMContentLoaded', () => {
 
   // ==========================================
+  // 0. WhatsApp enquiries
+  // ==========================================
+  const WHATSAPP_URL = 'https://wa.me/919434270555';
+  const whatsappLink = (lines) => `${WHATSAPP_URL}?text=${encodeURIComponent(lines.join('\n'))}`;
+
+  // '2027-01-10' -> '10 Jan 2027'. Parsed as UTC so the day never shifts.
+  const niceDate = (value) => value
+    ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+    : '';
+
+  // Opens a prefilled chat. Empty fields are left out of the message.
+  function sendEnquiry(fields, checkin, checkout) {
+    if (checkin && checkout && checkout <= checkin) {
+      alert('Please choose a check-out date after your check-in date.');
+      return;
+    }
+    const details = [...fields, ['Check-in', niceDate(checkin)], ['Check-out', niceDate(checkout)]]
+      .filter(([, value]) => value)
+      .map(([label, value]) => `${label}: ${value}`);
+    window.location.href = whatsappLink(["Hi Hotel Haven, I'd like to check availability.", ...details]);
+  }
+
+  const selectedText = (select) => select ? select.options[select.selectedIndex].text : '';
+  // Only room detail pages have the booking widget, so their heading is the room name.
+  const pageRoom = document.querySelector('.widget-booking-form') ? document.querySelector('h1')?.textContent.trim() : '';
+
+  const floatBtn = document.createElement('a');
+  floatBtn.className = 'wa-float';
+  floatBtn.href = whatsappLink([`Hi Hotel Haven, I'd like to check availability${pageRoom ? ` for the ${pageRoom}` : ''}.`]);
+  floatBtn.target = '_blank';
+  floatBtn.rel = 'noopener';
+  floatBtn.setAttribute('aria-label', 'Chat with Hotel Haven on WhatsApp');
+  floatBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.3-.4.7-1.3.1-.2 0-.3 0-.5l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2c0 1.3.9 2.6 1 2.8.1.2 1.9 2.9 4.6 4 1.7.7 2.3.8 3.2.7.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.1-1.2 0-.1-.2-.2-.4-.3z"/></svg>';
+  document.body.appendChild(floatBtn);
+
+  const contactForm = document.getElementById('contactForm');
+  if (contactForm) {
+    contactForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const field = (name) => contactForm.elements[name].value.trim();
+      sendEnquiry([
+        ['Name', field('name')],
+        ['Phone', field('phone')],
+        ['Email', field('email')],
+        ['Room', selectedText(contactForm.elements.roomType)],
+        ['Guests', selectedText(contactForm.elements.guests)],
+        ['Message', field('message')],
+      ], field('checkin'), field('checkout'));
+    });
+    contactForm.querySelector('button[type="submit"]').textContent = 'Send on WhatsApp';
+  }
+
+  // ==========================================
   // 1. Navbar Scroll Effect & Mobile Menu Toggle
   // ==========================================
   const navbar = document.getElementById('navbar') || document.querySelector('.navbar');
@@ -189,6 +242,12 @@ document.addEventListener('DOMContentLoaded', () => {
   const freebieForm = document.getElementById('freebieForm');
   const buyNowBtn = document.getElementById('buyNowBtn');
 
+  // If the email cannot be sent, hand the visitor the PDF instead of an error.
+  function openGuide() {
+    alert("We couldn't email the guide just now, so we're opening it here instead.");
+    window.location.href = '/island-guide-2026.pdf';
+  }
+
   if (freebieForm) {
     freebieForm.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -201,9 +260,7 @@ document.addEventListener('DOMContentLoaded', () => {
       submitBtn.disabled = true;
 
       try {
-        const formData = new FormData();
-        formData.append('name', name);
-        formData.append('email', email);
+        const formData = new URLSearchParams({ name, email });
 
         const res = await fetch('/api/freebie-guide', { method: 'POST', body: formData });
         const data = await res.json();
@@ -212,10 +269,10 @@ document.addEventListener('DOMContentLoaded', () => {
           alert(`Thank you, ${name}! Your guide has been sent to ${email}. Check your inbox (and spam folder).`);
           freebieForm.reset();
         } else {
-          alert('Something went wrong sending the guide. Please try again or contact us directly.');
+          openGuide();
         }
       } catch {
-        alert('Could not reach the server. Please try again later.');
+        openGuide();
       }
 
       submitBtn.textContent = originalText;
@@ -225,16 +282,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (buyNowBtn) {
     buyNowBtn.addEventListener('click', () => {
-      const accommodation = packageSelect.options[packageSelect.selectedIndex].text.split(' — ')[0];
+      const room = selectedText(packageSelect).split(' — ')[0];
       const dateVal = document.getElementById('bookingDates').value;
       const checkoutVal = document.getElementById('bookingCheckout').value;
-      
+
       if (!dateVal) {
         alert('Please choose a check-in date before reserving.');
         return;
       }
 
-      window.location.href = 'tel:+918900911010';
+      const mattress = cartExtraMattress?.checked ? 'Yes' : '';
+      sendEnquiry([['Room', room], ['Extra mattress', mattress]], dateVal, checkoutVal);
     });
   }
 
@@ -313,6 +371,17 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     calculateTotal();
+
+    // No price in the message: the front desk confirms the rate.
+    bookingForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      sendEnquiry([
+        ['Room', pageRoom],
+        ['Guests', selectedText(bookingForm.elements.guests)],
+        ['Meal plan', selectedText(mealplanSelect)],
+        ['Extra mattress', mattressCheckbox?.checked ? 'Yes' : ''],
+      ], checkinInput.value, checkoutInput.value);
+    });
   }
 
   // ==========================================

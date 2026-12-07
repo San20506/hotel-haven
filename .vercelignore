@@ -1,0 +1,6 @@
+# Not part of the website. package*.json stays: the API function needs it to install.
+booking/
+cloudflare/
+functions/
+*.md
+*.docx
