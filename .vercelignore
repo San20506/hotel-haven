@@ -4,3 +4,10 @@ cloudflare/
 functions/
 *.md
 *.docx
+# Camera originals and images no page uses (kept in git, not deployed)
+assets/Deluxe (Double BED) AC/1.JPG
+assets/Deluxe (Double BED) AC/2.JPG
+assets/Deluxe (Double BED) AC/3.JPG
+assets/Deluxe (Double BED) AC/4.JPG
+assets/bg-hero.jpg
+assets/underwater-*.jpg

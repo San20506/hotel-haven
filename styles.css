@@ -2041,3 +2041,11 @@ input:focus, select:focus, textarea:focus {
 }
 .wa-float svg { width: 30px; height: 30px; }
 .wa-float:focus-visible { outline: 3px solid var(--color-dark); outline-offset: 3px; }
+
+/* Room pages: stack description and rates on small screens (they overlapped) */
+@media (max-width: 900px) {
+  .room-details-layout {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 16px;
+  }
+}
